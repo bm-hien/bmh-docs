@@ -1,0 +1,38 @@
+# BMH Bot SDK documentation
+
+Standalone public documentation site for `@bmh/bot`. The site uses Astro and
+deploys as static files to GitHub Pages. It does not import code, credentials,
+assets, or server-only documentation from the private application repository.
+
+## Local development
+
+```bash
+npm install
+npm run dev
+```
+
+Run the production checks before pushing:
+
+```bash
+npm run check
+npm run build
+```
+
+## GitHub Pages
+
+1. Create a public repository and copy the contents of this directory to its
+   root.
+2. In **Settings → Pages**, select **GitHub Actions** as the source.
+3. Push to `main`. `.github/workflows/deploy.yml` checks, builds, and deploys
+   the site automatically.
+
+The Astro config derives the project-page base path from `GITHUB_REPOSITORY`,
+so it works for both `owner.github.io` and `owner/repository` Pages URLs. Set
+`SITE_URL` and `PUBLIC_BASE_PATH` only when using a custom domain or a custom
+path.
+
+## Public-content boundary
+
+Keep this repository limited to SDK, editor, and Telegram integration docs.
+Infrastructure, billing, storage, deployment, and private runtime architecture
+belong in the private application's internal documentation.
