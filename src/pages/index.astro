@@ -254,6 +254,8 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
           <div><code>ctx.chatId</code><p>Available only when Telegram supplies a real destination chat.</p></div>
           <div><code>ctx.userId</code><p>The actor ID. It is intentionally not treated as a chat ID.</p></div>
           <div><code>ctx.messageId</code><p>Current message identifier when the update includes a message.</p></div>
+          <div><code>ctx.draftId</code><p>The stopped draft identifier supplied by <code>stopped_message_generation</code>.</p></div>
+          <div><code>ctx.businessConnectionId</code><p>Current Telegram Business connection, inherited automatically by checklist helpers.</p></div>
           <div><code>ctx.callbackQueryId</code><p>Required by <code>answerCallback()</code>.</p></div>
           <div><code>ctx.inlineQueryId</code><p>Identifier used automatically by <code>answerInlineQuery()</code>.</p></div>
           <div><code>ctx.shippingQueryId</code><p>Identifier used automatically by <code>answerShippingQuery()</code>.</p></div>
@@ -272,8 +274,24 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
           <code>&#123;&#123;chat.title&#125;&#125;</code><code>&#123;&#123;callback.data&#125;&#125;</code><code>&#123;&#123;poll.id&#125;&#125;</code><code>&#123;&#123;business.connection_id&#125;&#125;</code>
           <code>&#123;&#123;payment.payload&#125;&#125;</code><code>&#123;&#123;payment.currency&#125;&#125;</code><code>&#123;&#123;payment.total_amount&#125;&#125;</code>
           <code>&#123;&#123;payment.telegram_charge_id&#125;&#125;</code><code>&#123;&#123;payment.provider_charge_id&#125;&#125;</code><code>&#123;&#123;payment.subscription_expiration_date&#125;&#125;</code>
-          <code>&#123;&#123;inline.query_id&#125;&#125;</code><code>&#123;&#123;shipping.query_id&#125;&#125;</code><code>&#123;&#123;payment.pre_checkout_query_id&#125;&#125;</code><code>&#123;&#123;guest.query_id&#125;&#125;</code>
+          <code>&#123;&#123;inline.query_id&#125;&#125;</code><code>&#123;&#123;shipping.query_id&#125;&#125;</code><code>&#123;&#123;payment.pre_checkout_query_id&#125;&#125;</code><code>&#123;&#123;guest.query_id&#125;&#125;</code><code>&#123;&#123;draft.id&#125;&#125;</code>
         </div>
+
+        <h3>Named action results</h3>
+        <p>HTTP requests, generic Telegram API calls, forum-topic creation, and Business checklist actions can save their returned value for every later block on the same trigger path. The same syntax works inside a reusable <code>defineFlowFunction()</code> module.</p>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>Capture and reuse output</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code><span class="kw">const</span> topic = <span class="kw">await</span> ctx.telegram.<span class="fn">createForumTopic</span>(<span class="str">"Support"</span>);
+<span class="kw">await</span> ctx.telegram.<span class="fn">closeForumTopic</span>(
+  <span class="str">"&#123;&#123;result.topic.message_thread_id&#125;&#125;"</span>,
+);
+
+<span class="kw">const</span> lookup = <span class="kw">await</span> ctx.http.<span class="fn">request</span>(<span class="str">"https://api.example.com/user"</span>, &#123;
+  method: <span class="str">"GET"</span>,
+&#125;);
+<span class="kw">await</span> ctx.<span class="fn">reply</span>(<span class="str">"Status &#123;&#123;result.lookup.status&#125;&#125;: &#123;&#123;result.lookup.body.name&#125;&#125;"</span>);</code></pre>
+        </div>
+        <div class="callout info"><span data-icon="shield"></span><div><strong>Results are scoped and bounded.</strong><p>Each matching trigger receives an isolated result scope. HTTP captures expose <code>status</code>, <code>ok</code>, and <code>body</code>; Telegram captures expose the returned Bot API object directly. <code>createForumTopic()</code> also returns a typed <code>TelegramForumTopic</code> in local SDK code. Names are safe identifiers up to 32 characters. Captures are limited to 64 KB, five nested levels, 100 fields, and 4,096 characters per template value.</p></div></div>
       </section>
 
       <section class="doc-section" id="flow-functions" data-search-title="Reusable flow functions" data-search-keywords="defineFlowFunction ctx.run module import project function nested reusable visual flow">
@@ -369,6 +387,8 @@ bot.<span class="fn">command</span>(<span class="str">"start"</span>, <span clas
           <div><code>sendVoice / sendVideoNote</code><p>Send Telegram voice and video-note messages.</p></div>
           <div><code>sendLocation / sendVenue / sendContact</code><p>Send structured location or contact data.</p></div>
           <div><code>sendPoll / sendDice</code><p>Create a poll or send a Telegram dice animation.</p></div>
+          <div><code>sendMessageDraft</code><p>Stream a temporary partial response in a private chat, with an optional Stop button.</p></div>
+          <div><code>sendChecklist / editChecklist</code><p>Create or replace a validated Telegram Business checklist with 1–30 tasks.</p></div>
           <div><code>editMessage / deleteMessage</code><p>Modify or remove the current/configured message.</p></div>
           <div><code>deleteMessages</code><p>Delete 1-100 unique message IDs with one validated request.</p></div>
           <div><code>setReaction</code><p>Set an emoji reaction on a message.</p></div>
@@ -434,6 +454,47 @@ bot.<span class="fn">callback</span>(<span class="str">"confirm:yes"</span>, <sp
   <span class="kw">await</span> ctx.<span class="fn">reply</span>(result);
 &#125;);</code></pre>
         </div>
+
+        <h3>Stream generated output</h3>
+        <p>A message draft is a temporary private-chat preview. Reuse the same non-zero draft ID as output changes, then send the completed message so it persists.</p>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>streaming.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code>bot.<span class="fn">on</span>(<span class="str">"message"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">await</span> ctx.telegram.<span class="fn">sendMessageDraft</span>(<span class="num">1</span>, <span class="str">"Thinking…"</span>, &#123;
+    canStop: <span class="kw">true</span>,
+    keepOnStop: <span class="kw">true</span>,
+  &#125;);
+  <span class="kw">const</span> answer = <span class="kw">await</span> createAnswer(ctx.text ?? <span class="str">""</span>);
+  <span class="kw">await</span> ctx.<span class="fn">reply</span>(answer); <span class="cm">// persists the final output</span>
+&#125;);
+
+bot.<span class="fn">on</span>(<span class="str">"stopped_message_generation"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">await</span> cancelGeneration(ctx.draftId);
+&#125;);</code></pre>
+        </div>
+        <div class="callout warning"><span data-icon="clock"></span><div><strong>Drafts expire after about 30 seconds.</strong><p>They are available only in private chats and are not durable messages. Always call <code>ctx.reply()</code> or <code>sendMessage</code> with the final text.</p></div></div>
+
+        <h3>Telegram Business checklist</h3>
+        <p>Business-message updates expose their connection automatically. A named return value lets the next block edit the exact message that was created.</p>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>business-checklist.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code>bot.<span class="fn">on</span>(<span class="str">"business_message"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">const</span> checklistMessage = <span class="kw">await</span> ctx.telegram.<span class="fn">sendChecklist</span>(&#123;
+    title: <span class="str">"Launch tasks"</span>,
+    tasks: [
+      &#123; id: <span class="num">1</span>, text: <span class="str">"Review"</span> &#125;,
+      &#123; id: <span class="num">2</span>, text: <span class="str">"Ship"</span> &#125;,
+    ],
+    othersCanMarkTasksAsDone: <span class="kw">true</span>,
+  &#125;);
+
+  <span class="kw">await</span> ctx.telegram.<span class="fn">editChecklist</span>(&#123;
+    title: <span class="str">"Updated tasks"</span>,
+    tasks: [&#123; id: <span class="num">1</span>, text: <span class="str">"Shipped"</span> &#125;],
+  &#125;, &#123; messageId: <span class="str">"&#123;&#123;result.checklistMessage.message_id&#125;&#125;"</span> &#125;);
+&#125;);</code></pre>
+        </div>
+        <div class="callout info"><span data-icon="shield"></span><div><strong>Checklist input is validated before delivery.</strong><p>Titles support 1–255 characters. Each checklist requires 1–30 tasks with unique positive IDs and 1–100 characters of text. The helper requires a Telegram Business connection ID, defaulting to <code>ctx.businessConnectionId</code>.</p></div></div>
 
         <h3>Inline query results</h3>
         <div class="code-block" data-language="TypeScript">
