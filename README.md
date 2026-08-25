@@ -31,6 +31,21 @@ so it works for both `owner.github.io` and `owner/repository` Pages URLs. Set
 `SITE_URL` and `PUBLIC_BASE_PATH` only when using a custom domain or a custom
 path.
 
+## Documentation architecture
+
+- `src/data/navigation.ts` is the source of truth for services, categories,
+  page order, previous/next navigation, and stable `#/service/page` routes.
+- `src/pages/index.astro` contains the static page content. Every documented
+  page must have exactly one matching navigation ID.
+- `src/scripts/app.ts` owns the client-side docs router, search, page table of
+  contents, and accessibility state.
+- `src/styles/docs.css` contains the shared responsive documentation UI.
+
+To add a service, register it in `documentationServices`, add its categorized
+navigation to `navigationByService`, and then add service-specific page content.
+Unavailable services should remain disabled so links never open the wrong
+documentation tab.
+
 ## Public-content boundary
 
 Keep this repository limited to SDK, editor, and Telegram integration docs.

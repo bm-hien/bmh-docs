@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 const dataSource = await readFile(new URL('../src/data/telegram.ts', import.meta.url), 'utf8');
 const pageSource = await readFile(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+const navigationSource = await readFile(new URL('../src/data/navigation.ts', import.meta.url), 'utf8');
 
 function tuple(name) {
   const start = dataSource.indexOf(`export const ${name} = [`);
@@ -18,6 +19,19 @@ function assertUnique(name, values, expected) {
 assertUnique('telegramMethods', tuple('telegramMethods'), 185);
 assertUnique('telegramUpdateTypes', tuple('telegramUpdateTypes'), 27);
 
+const navigationPages = [...navigationSource.matchAll(/\{ id: '([^']+)', label: '[^']+', description:/g)]
+  .map((entry) => entry[1]);
+const documentPages = [...pageSource.matchAll(/<section class="doc-section[^"]*" id="([^"]+)"/g)]
+  .map((entry) => entry[1]);
+assertUnique('navigationPages', navigationPages, 16);
+assertUnique('documentPages', documentPages, 16);
+
+const missingDocuments = navigationPages.filter((page) => !documentPages.includes(page));
+const missingNavigation = documentPages.filter((page) => !navigationPages.includes(page));
+if (missingDocuments.length || missingNavigation.length) {
+  throw new Error(`Documentation route mismatch. Missing documents: ${missingDocuments.join(', ') || 'none'}; missing navigation: ${missingNavigation.join(', ') || 'none'}.`);
+}
+
 const privatePlatformTerms = [
   'Admin console',
   'Cloud Workspace',
@@ -29,4 +43,4 @@ for (const term of privatePlatformTerms) {
   }
 }
 
-console.log('Public SDK content boundary and Telegram catalog checks passed.');
+console.log('Public content boundary, route integrity, and Telegram catalog checks passed.');

@@ -1,5 +1,6 @@
 ---
 import '../styles/docs.css';
+import { docsRoute, documentationServices, telegramNavigation } from '../data/navigation';
 ---
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -23,11 +24,11 @@ import '../styles/docs.css';
 
   <header class="docs-topbar">
     <div class="topbar-left">
-      <a class="wordmark" href="#overview" aria-label="BMH Docs home">
+      <a class="wordmark" href={docsRoute('telegram', 'overview')} aria-label="BMH Docs home">
         <span class="brand-mark" aria-hidden="true" data-icon="box"></span>
         <span>BMH Docs</span>
       </a>
-      <span class="topbar-product">Bot SDK</span>
+      <span class="topbar-product">Developer documentation</span>
     </div>
 
     <button class="search-trigger" type="button" data-open-search aria-label="Search documentation">
@@ -38,7 +39,7 @@ import '../styles/docs.css';
 
     <div class="topbar-actions">
       <span class="version-pill">Telegram 10.3</span>
-      <a class="topbar-button github-link" href="https://github.com/bm-hien/bmhien-cloud-shell" target="_blank" rel="noreferrer">
+      <a class="topbar-button github-link" href="https://github.com/bm-hien/bmh-docs" target="_blank" rel="noreferrer">
         <span data-icon="github" aria-hidden="true"></span><span>GitHub</span>
       </a>
       <button class="topbar-button icon-only" type="button" data-theme-toggle aria-label="Switch color theme">
@@ -50,43 +51,61 @@ import '../styles/docs.css';
     </div>
   </header>
 
+  <nav class="service-bar" aria-label="Documentation services">
+    <strong>Services</strong>
+    <div class="service-tabs" role="tablist" aria-label="Choose a service">
+      {documentationServices.map((service) => service.available ? (
+        <a
+          href={docsRoute(service.id, service.home)}
+          role="tab"
+          aria-selected={service.id === 'telegram' ? 'true' : 'false'}
+          data-service-tab={service.id}
+          title={service.description}
+        >
+          <span data-icon={service.id === 'telegram' ? 'send' : 'bot'}></span>
+          <span>{service.label}</span>
+          <small>{service.version}</small>
+        </a>
+      ) : (
+        <button type="button" role="tab" aria-selected="false" aria-disabled="true" disabled title={service.description}>
+          <span data-icon="bot"></span>
+          <span>{service.label}</span>
+          <small>{service.version}</small>
+        </button>
+      ))}
+    </div>
+  </nav>
+
   <div class="sidebar-backdrop" data-sidebar-backdrop hidden></div>
   <aside class="docs-sidebar" data-sidebar aria-label="Documentation navigation">
     <button class="sidebar-collapse" type="button" data-collapse-sidebar title="Collapse sidebar">
       <span data-icon="panel-left" aria-hidden="true"></span><span>Collapse</span>
     </button>
 
-    <div class="sidebar-context">
+    <div class="sidebar-context" data-sidebar-context>
       <span class="sidebar-context-icon" data-icon="bot" aria-hidden="true"></span>
-      <span><strong>@bmh/bot</strong><small>Telegram SDK</small></span>
+      <span><strong>@bmh/bot</strong><small>Telegram · Bot API 10.3</small></span>
     </div>
 
     <nav class="sidebar-nav">
-      <section>
-        <h2>Start</h2>
-        <a href="#overview" class="active"><span data-icon="home"></span><span>Overview</span></a>
-        <a href="#quick-start"><span data-icon="rocket"></span><span>Quick start</span></a>
-        <a href="#project-structure"><span data-icon="files"></span><span>Project structure</span></a>
-      </section>
-      <section>
-        <h2>Build</h2>
-        <a href="#events"><span data-icon="zap"></span><span>Events & commands</span></a>
-        <a href="#context"><span data-icon="braces"></span><span>Context & templates</span></a>
-        <a href="#helpers"><span data-icon="send"></span><span>Telegram helpers</span></a>
-        <a href="#visual-flow"><span data-icon="workflow"></span><span>Visual Flow</span></a>
-      </section>
-      <section>
-        <h2>Run locally</h2>
-        <a href="#webhook"><span data-icon="webhook"></span><span>Webhook</span></a>
-        <a href="#polling"><span data-icon="refresh"></span><span>Long polling</span></a>
-        <a href="#files"><span data-icon="upload"></span><span>Files & uploads</span></a>
-      </section>
-      <section>
-        <h2>Reference</h2>
-        <a href="#methods"><span data-icon="list"></span><span>Bot API methods</span><small>185</small></a>
-        <a href="#updates"><span data-icon="radio"></span><span>Update types</span><small>27</small></a>
-        <a href="#errors"><span data-icon="alert"></span><span>Errors & limits</span></a>
-      </section>
+      {telegramNavigation.map((group) => (
+        <section data-service-navigation="telegram">
+          <h2>{group.label}</h2>
+          {group.pages.map((page) => (
+            <a
+              href={docsRoute('telegram', page.id)}
+              class={page.id === 'overview' ? 'active' : undefined}
+              data-doc-page={page.id}
+              data-doc-service="telegram"
+              title={page.description}
+            >
+              <span data-icon={page.icon}></span><span>{page.label}</span>
+              {page.id === 'methods' && <small>185</small>}
+              {page.id === 'updates' && <small>27</small>}
+            </a>
+          ))}
+        </section>
+      ))}
     </nav>
 
     <footer class="sidebar-footer">
@@ -103,8 +122,8 @@ import '../styles/docs.css';
         <h1>Build Telegram bots in code and Visual Flow.</h1>
         <p class="lead">A typed SDK that keeps code and canvas synchronized, while still exposing every Telegram Bot API method when you need lower-level control.</p>
         <div class="hero-actions">
-          <a class="button primary" href="#quick-start">Get started <span data-icon="arrow-right"></span></a>
-          <a class="button secondary" href="#methods">Browse API</a>
+          <a class="button primary" href={docsRoute('telegram', 'quick-start')}>Get started <span data-icon="arrow-right"></span></a>
+          <a class="button secondary" href={docsRoute('telegram', 'methods')}>Browse API</a>
         </div>
 
         <div class="feature-grid">
@@ -249,6 +268,44 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
         </div>
       </section>
 
+      <section class="doc-section" id="client" data-search-title="Telegram client" data-search-keywords="TelegramClient constructor apiRoot fetch call upload getFileUrl exports options types request signal">
+        <header class="section-heading"><p>Core SDK</p><h2>Telegram client</h2><span>Use the low-level client when running locally or when a specialist Bot API method does not need a dedicated helper.</span></header>
+
+        <h3>Public exports</h3>
+        <div class="property-table">
+          <div class="property-head"><span>Export</span><span>Purpose</span></div>
+          <div><code>Bot</code><p>Registers commands, update listeners, and callback-query handlers.</p></div>
+          <div><code>TelegramClient</code><p>Sends validated JSON or multipart requests to the Telegram Bot API.</p></div>
+          <div><code>createTelegramWebhookHandler</code><p>Turns a bot and client into a Web Standard request handler.</p></div>
+          <div><code>runTelegramPolling</code><p>Runs cancellable long polling with offset and retry handling.</p></div>
+          <div><code>dispatchTelegramUpdate</code><p>Normalizes and dispatches one already-parsed update.</p></div>
+          <div><code>createTelegramContext</code><p>Builds the normalized context used by handlers.</p></div>
+          <div><code>TELEGRAM_METHODS</code><p>Readonly catalog of all 185 recognized method names.</p></div>
+          <div><code>TELEGRAM_UPDATE_TYPES</code><p>Readonly catalog of all 27 recognized update types.</p></div>
+        </div>
+
+        <h3>Constructor and request options</h3>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>client.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code><span class="kw">const</span> telegram = <span class="kw">new</span> <span class="fn">TelegramClient</span>(token, &#123;
+  apiRoot: <span class="str">"https://api.telegram.org"</span>, <span class="comment">// optional</span>
+  fetch: globalThis.fetch,                 <span class="comment">// optional</span>
+&#125;);
+
+<span class="kw">const</span> me = <span class="kw">await</span> telegram.<span class="fn">call</span>(<span class="str">"getMe"</span>, &#123;&#125;, &#123;
+  signal: abortController.signal,
+&#125;);</code></pre>
+        </div>
+
+        <div class="api-cards three">
+          <article><code>call(method, params, options?)</code><p>Sends JSON and returns Telegram's unwrapped <code>result</code>.</p></article>
+          <article><code>upload(method, formData, options?)</code><p>Sends multipart data without overriding the generated boundary.</p></article>
+          <article><code>getFileUrl(fileId)</code><p>Resolves a downloadable file URL after calling <code>getFile</code>.</p></article>
+        </div>
+
+        <div class="callout warning"><span data-icon="shield"></span><div><strong>A file URL contains the bot token.</strong><p>Treat the value returned by <code>getFileUrl()</code> as a credential: do not persist it, log it, or send it to an untrusted client.</p></div></div>
+      </section>
+
       <section class="doc-section" id="helpers" data-search-title="Telegram helpers" data-search-keywords="sendPhoto document audio video animation voice poll dice reaction edit delete pin forward copy location venue contact buttons">
         <header class="section-heading"><p>Build</p><h2>Telegram helpers</h2><span>Common operations use concise methods and map cleanly to visual nodes.</span></header>
 
@@ -278,6 +335,48 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
 &#125;);</code></pre>
         </div>
         <p class="muted-note">In hosted flows, delivery lifecycle methods—<code>getUpdates</code>, <code>setWebhook</code>, <code>deleteWebhook</code>, <code>logOut</code>, and <code>close</code>—are reserved for the runtime.</p>
+      </section>
+
+      <section class="doc-section" id="recipes" data-search-title="Common recipes" data-search-keywords="recipe callback button answer upload formdata moderation ban chat member typing action">
+        <header class="section-heading"><p>Core SDK</p><h2>Common recipes</h2><span>Small, complete patterns for the workflows most bots need first.</span></header>
+
+        <h3>Inline button and callback acknowledgement</h3>
+        <p>Always answer a callback query promptly so Telegram can dismiss the loading indicator.</p>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>buttons.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code>bot.<span class="fn">command</span>(<span class="str">"confirm"</span>, (ctx) =&gt;
+  ctx.telegram.<span class="fn">sendButtons</span>(<span class="str">"Continue?"</span>, [
+    &#123; text: <span class="str">"Yes"</span>, data: <span class="str">"confirm:yes"</span> &#125;,
+  ])
+);
+
+bot.<span class="fn">callback</span>(<span class="str">"confirm:yes"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">await</span> ctx.telegram.<span class="fn">answerCallback</span>(<span class="str">"Saved"</span>);
+  <span class="kw">await</span> ctx.telegram.<span class="fn">editMessage</span>(<span class="str">"✅ Confirmed"</span>);
+&#125;);</code></pre>
+        </div>
+
+        <h3>Chat action around slow work</h3>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>activity.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code>bot.<span class="fn">on</span>(<span class="str">"message"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">await</span> ctx.telegram.<span class="fn">sendChatAction</span>(<span class="str">"typing"</span>);
+  <span class="kw">const</span> result = <span class="kw">await</span> createAnswer(ctx.text ?? <span class="str">""</span>);
+  <span class="kw">await</span> ctx.<span class="fn">reply</span>(result);
+&#125;);</code></pre>
+        </div>
+
+        <h3>Moderation through the complete API</h3>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>moderation.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code><span class="kw">await</span> ctx.telegram.<span class="fn">call</span>(<span class="str">"banChatMember"</span>, &#123;
+  chat_id: ctx.chatId!,
+  user_id: <span class="num">123456789</span>,
+  revoke_messages: <span class="kw">true</span>,
+&#125;);</code></pre>
+        </div>
+
+        <div class="callout info"><span data-icon="info"></span><div><strong>Use the actor and destination IDs deliberately.</strong><p><code>ctx.userId</code> identifies who caused an update; <code>ctx.chatId</code> identifies where a chat action can be sent. They are not interchangeable.</p></div></div>
       </section>
 
       <section class="doc-section" id="visual-flow" data-search-title="Visual Flow" data-search-keywords="canvas node code block diagnostics errors connections conflict code flow realtime">
@@ -373,6 +472,29 @@ bot.<span class="fn">command</span>(<span class="str">"start"</span>, (ctx) =&gt
         </ul>
       </section>
 
+      <section class="doc-section" id="security" data-search-title="Security" data-search-keywords="bot token BotFather rotate revoke webhook secret header allowed updates logging credentials polling webhook">
+        <header class="section-heading"><p>Delivery</p><h2>Security</h2><span>Protect the token, authenticate webhook delivery, and keep sensitive values out of logs and browser code.</span></header>
+
+        <div class="rule-grid">
+          <article><span data-icon="shield"></span><strong>Token ownership</strong><p>Anyone holding the bot token controls the bot. Store it only in environment variables or a dedicated secret store and rotate it through BotFather if it is exposed.</p></article>
+          <article><span data-icon="webhook"></span><strong>Verify every webhook</strong><p>Set a random <code>secretToken</code> and configure the same value with Telegram. The handler verifies the request header before parsing the body.</p></article>
+          <article><span data-icon="list"></span><strong>Limit update types</strong><p>Use <code>allowedUpdates</code> for polling—and the equivalent webhook setting—to receive only events your bot handles.</p></article>
+          <article><span data-icon="alert"></span><strong>Sanitize observability</strong><p>Never log tokens, environment values, request endpoints containing tokens, or download URLs produced by <code>getFileUrl()</code>.</p></article>
+        </div>
+
+        <h3>Webhook verification contract</h3>
+        <div class="property-table">
+          <div class="property-head"><span>Check</span><span>SDK behavior</span></div>
+          <div><code>HTTP method</code><p>Only <code>POST</code> is accepted; other methods return <code>405</code>.</p></div>
+          <div><code>Secret format</code><p>Must contain 1–256 letters, digits, underscores, or hyphens.</p></div>
+          <div><code>Secret header</code><p>Compared against <code>X-Telegram-Bot-Api-Secret-Token</code> before JSON parsing.</p></div>
+          <div><code>Update identifier</code><p><code>update_id</code> must be a non-negative safe integer.</p></div>
+          <div><code>Unknown future update</code><p>A valid but unsupported payload is acknowledged safely instead of entering a retry loop.</p></div>
+        </div>
+
+        <div class="callout warning"><span data-icon="alert"></span><div><strong>Use one delivery mode at a time.</strong><p>Telegram does not deliver <code>getUpdates</code> results while a webhook is configured. Remove the webhook before starting local polling.</p></div></div>
+      </section>
+
       <section class="doc-section" id="files" data-search-title="Files and uploads" data-search-keywords="FormData multipart upload document Blob getFileUrl download file_id">
         <header class="section-heading"><p>Run locally</p><h2>Files & uploads</h2><span>Use JSON for existing file IDs and multipart FormData for new file bytes.</span></header>
 
@@ -437,27 +559,17 @@ form.<span class="fn">set</span>(<span class="str">"document"</span>, <span clas
         <div class="callout danger"><span data-icon="shield"></span><div><strong>Keep credentials outside source control.</strong><p>Read bot tokens and webhook secrets from environment variables. The SDK sanitizes transport errors, but your own logs must avoid printing request URLs or environment values.</p></div></div>
       </section>
 
+      <nav class="page-pagination" aria-label="Previous and next documentation pages" data-page-pagination></nav>
+
       <footer class="article-footer">
         <div><span class="brand-mark" data-icon="box"></span><span><strong>BMH Bot SDK</strong><small>Code and canvas, one source of truth.</small></span></div>
-        <a href="https://github.com/bm-hien/bmhien-cloud-shell" target="_blank" rel="noreferrer">View on GitHub <span data-icon="external"></span></a>
+        <a href="https://github.com/bm-hien/bmh-docs" target="_blank" rel="noreferrer">View documentation source <span data-icon="external"></span></a>
       </footer>
     </article>
 
     <aside class="page-toc" aria-label="On this page">
       <strong>On this page</strong>
-      <a href="#overview" class="active">Overview</a>
-      <a href="#quick-start">Quick start</a>
-      <a href="#project-structure">Project structure</a>
-      <a href="#events">Events</a>
-      <a href="#context">Context</a>
-      <a href="#helpers">Helpers</a>
-      <a href="#visual-flow">Visual Flow</a>
-      <a href="#webhook">Webhook</a>
-      <a href="#polling">Long polling</a>
-      <a href="#files">Files</a>
-      <a href="#methods">Methods</a>
-      <a href="#updates">Updates</a>
-      <a href="#errors">Errors & limits</a>
+      <div data-page-toc></div>
     </aside>
   </main>
 

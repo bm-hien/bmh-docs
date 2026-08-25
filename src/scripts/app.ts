@@ -5,9 +5,17 @@ import {
   telegramUpdateTypes,
   updateDescriptions,
 } from '../data/telegram';
+import {
+  docsRoute,
+  documentationServices,
+  navigationByService,
+  telegramPages,
+  type DocumentationPage,
+} from '../data/navigation';
 
 const iconPaths: Record<string, string> = {
   alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>',
+  'arrow-left': '<path d="M19 12H5m5-5-5 5 5 5"/>',
   'arrow-right': '<path d="M5 12h14m-5-5 5 5-5 5"/>',
   bot: '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M9 12h.01M15 12h.01M9 16h6M12 7V4m-2 0h4"/>',
   box: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.5 7.5 4 7.5-4M12 21v-9.5"/>',
@@ -128,25 +136,25 @@ function closeMobileSidebar() {
   if (backdrop) backdrop.hidden = true;
 }
 
-type SearchEntry = { title: string; subtitle: string; hash: string; keywords: string };
+type SearchEntry = { title: string; subtitle: string; route: string; keywords: string };
 
 function createSearchIndex(): SearchEntry[] {
   const sections = [...document.querySelectorAll<HTMLElement>('.doc-section')].map((section) => ({
     title: section.dataset.searchTitle ?? section.querySelector('h2,h1')?.textContent ?? 'Documentation',
     subtitle: section.querySelector('.section-heading > span, .lead')?.textContent ?? 'BMH Bot SDK documentation',
-    hash: `#${section.id}`,
+    route: docsRoute('telegram', section.id),
     keywords: `${section.dataset.searchKeywords ?? ''} ${section.textContent ?? ''}`.toLowerCase(),
   }));
   const methods = telegramMethods.map((method) => ({
     title: method,
     subtitle: runtimeManagedMethods.has(method) ? 'Bot API method · hosted runtime managed' : 'Telegram Bot API method',
-    hash: `#methods?method=${encodeURIComponent(method)}`,
+    route: docsRoute('telegram', 'methods', `method=${encodeURIComponent(method)}`),
     keywords: `${method} telegram api method`.toLowerCase(),
   }));
   const updates = telegramUpdateTypes.map((update) => ({
     title: update,
     subtitle: updateDescriptions[update],
-    hash: '#updates',
+    route: docsRoute('telegram', 'updates'),
     keywords: `${update} ${updateDescriptions[update]} telegram update event`.toLowerCase(),
   }));
   return [...sections, ...methods, ...updates];
@@ -170,16 +178,7 @@ function initializeSearch() {
 
   const navigate = (entry: SearchEntry) => {
     dialog.close();
-    const [hash, query] = entry.hash.split('?');
-    location.hash = hash;
-    if (query?.startsWith('method=')) {
-      const method = decodeURIComponent(query.slice('method='.length));
-      const methodInput = document.querySelector<HTMLInputElement>('[data-method-search]');
-      if (methodInput) {
-        methodInput.value = method;
-        renderMethodCatalog(method);
-      }
-    }
+    navigateTo(entry.route);
   };
 
   const render = () => {
@@ -199,7 +198,7 @@ function initializeSearch() {
       button.type = 'button';
       button.className = indexValue === selected ? 'selected' : '';
       const icon = document.createElement('span');
-      icon.innerHTML = iconMarkup(entry.hash.startsWith('#methods') ? 'braces' : entry.hash === '#updates' ? 'radio' : 'file-text');
+      icon.innerHTML = iconMarkup(entry.route.includes('/methods') ? 'braces' : entry.route.includes('/updates') ? 'radio' : 'file-text');
       const text = document.createElement('span');
       const title = document.createElement('strong');
       const subtitle = document.createElement('small');
@@ -263,16 +262,163 @@ function initializeCopyButtons() {
   });
 }
 
-function initializeActiveNavigation() {
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('.sidebar-nav a[href^="#"], .page-toc a[href^="#"]')];
-  const sections = [...document.querySelectorAll<HTMLElement>('.doc-section[id]')];
-  const setActive = (id: string) => links.forEach((link) => link.classList.toggle('active', link.hash === `#${id}`));
-  const observer = new IntersectionObserver((entries) => {
-    const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-    if (visible[0]?.target.id) setActive(visible[0].target.id);
-  }, { rootMargin: '-80px 0px -72% 0px', threshold: [0, 0.1] });
-  sections.forEach((section) => observer.observe(section));
-  links.forEach((link) => link.addEventListener('click', closeMobileSidebar));
+type ParsedDocsRoute = {
+  service: string;
+  page: string;
+  query: URLSearchParams;
+};
+
+const defaultRoute: ParsedDocsRoute = { service: 'telegram', page: 'overview', query: new URLSearchParams() };
+let activeRouteKey = '';
+let pageTocObserver: IntersectionObserver | undefined;
+
+function pageFor(service: string, page: string) {
+  return navigationByService[service]?.flatMap((group) => group.pages).find((entry) => entry.id === page);
+}
+
+function parseDocsRoute(): ParsedDocsRoute {
+  let raw = location.hash.replace(/^#/, '');
+  try { raw = decodeURIComponent(raw); } catch { return defaultRoute; }
+  if (!raw) return defaultRoute;
+
+  const [path, queryString = ''] = raw.split('?');
+  const legacyPage = telegramPages.find((page) => page.id === path);
+  if (legacyPage) return { service: 'telegram', page: legacyPage.id, query: new URLSearchParams(queryString) };
+
+  const [service = '', page = ''] = path.replace(/^\/+/, '').split('/');
+  const serviceEntry = documentationServices.find((entry) => entry.id === service && entry.available);
+  if (!serviceEntry || !pageFor(service, page)) return defaultRoute;
+  return { service, page, query: new URLSearchParams(queryString) };
+}
+
+function navigateTo(route: string) {
+  if (location.hash === route) applyDocumentationRoute();
+  else location.hash = route;
+}
+
+function slugify(value: string) {
+  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function renderPageToc(section: HTMLElement, page: DocumentationPage) {
+  const container = document.querySelector<HTMLElement>('[data-page-toc]');
+  if (!container) return;
+  pageTocObserver?.disconnect();
+  container.replaceChildren();
+
+  const headings = [section.querySelector<HTMLElement>('.section-heading h2, h1'), ...section.querySelectorAll<HTMLElement>('h3')]
+    .filter((heading): heading is HTMLElement => Boolean(heading));
+  const buttons: HTMLButtonElement[] = [];
+
+  headings.forEach((heading, index) => {
+    heading.id ||= `${page.id}--${slugify(heading.textContent ?? `section-${index}`)}`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = index === 0 ? 'Page top' : heading.textContent;
+    button.classList.toggle('active', index === 0);
+    button.addEventListener('click', () => {
+      heading.scrollIntoView({ behavior: 'smooth', block: index === 0 ? 'start' : 'center' });
+      buttons.forEach((item) => item.classList.toggle('active', item === button));
+    });
+    buttons.push(button);
+    container.append(button);
+  });
+
+  if (headings.length > 1) {
+    pageTocObserver = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top);
+      const heading = visible[0]?.target;
+      if (!heading) return;
+      buttons.forEach((button, index) => button.classList.toggle('active', headings[index] === heading));
+    }, { rootMargin: '-20% 0px -65% 0px', threshold: [0, 1] });
+    headings.forEach((heading) => pageTocObserver?.observe(heading));
+  }
+}
+
+function renderPagination(route: ParsedDocsRoute) {
+  const pagination = document.querySelector<HTMLElement>('[data-page-pagination]');
+  if (!pagination) return;
+  const pages = navigationByService[route.service]?.flatMap((group) => group.pages) ?? [];
+  const index = pages.findIndex((page) => page.id === route.page);
+  const neighbors: Array<{ page: DocumentationPage; direction: 'Previous' | 'Next'; icon: 'arrow-left' | 'arrow-right' }> = [];
+  if (pages[index - 1]) neighbors.push({ page: pages[index - 1], direction: 'Previous', icon: 'arrow-left' });
+  if (pages[index + 1]) neighbors.push({ page: pages[index + 1], direction: 'Next', icon: 'arrow-right' });
+  pagination.replaceChildren();
+
+  for (const entry of neighbors) {
+    const anchor = document.createElement('a');
+    anchor.href = docsRoute(route.service, entry.page.id);
+    anchor.className = entry.direction.toLowerCase();
+    const copy = document.createElement('span');
+    const direction = document.createElement('small');
+    const label = document.createElement('strong');
+    direction.textContent = entry.direction;
+    label.textContent = entry.page.label;
+    copy.append(direction, label);
+    const icon = document.createElement('span');
+    icon.innerHTML = iconMarkup(entry.icon);
+    if (entry.direction === 'Previous') anchor.append(icon, copy);
+    else anchor.append(copy, icon);
+    pagination.append(anchor);
+  }
+}
+
+function applyDocumentationRoute() {
+  const route = parseDocsRoute();
+  const canonical = docsRoute(route.service, route.page, route.query.toString());
+  const rawHash = location.hash;
+  if (rawHash !== canonical) history.replaceState(null, '', `${location.pathname}${location.search}${canonical}`);
+
+  const routeKey = `${route.service}/${route.page}`;
+  const section = document.getElementById(route.page);
+  document.querySelectorAll<HTMLElement>('.doc-section[id]').forEach((entry) => {
+    const active = entry === section;
+    entry.hidden = !active;
+    entry.classList.toggle('page-active', active);
+  });
+
+  document.querySelectorAll<HTMLAnchorElement>('[data-doc-page]').forEach((link) => {
+    const active = link.dataset.docService === route.service && link.dataset.docPage === route.page;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  document.querySelectorAll<HTMLElement>('[data-service-tab]').forEach((tab) => {
+    const active = tab.dataset.serviceTab === route.service;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+
+  const page = pageFor(route.service, route.page);
+  const service = documentationServices.find((entry) => entry.id === route.service);
+  if (section && page) {
+    renderPageToc(section, page);
+    renderPagination(route);
+    document.title = `${page.label} · ${service?.label ?? 'BMH Docs'}`;
+  }
+
+  const methodInput = document.querySelector<HTMLInputElement>('[data-method-search]');
+  if (methodInput) {
+    const method = route.page === 'methods' ? route.query.get('method') ?? '' : '';
+    methodInput.value = method;
+    renderMethodCatalog(method);
+  }
+
+  closeMobileSidebar();
+  if (routeKey !== activeRouteKey) {
+    activeRouteKey = routeKey;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+}
+
+function initializeDocumentationRouter() {
+  document.querySelectorAll<HTMLAnchorElement>('[data-doc-page], [data-service-tab]').forEach((link) => {
+    link.addEventListener('click', closeMobileSidebar);
+  });
+  window.addEventListener('hashchange', applyDocumentationRoute);
+  applyDocumentationRoute();
 }
 
 hydrateIcons();
@@ -281,7 +427,7 @@ renderUpdateGrid();
 updateThemeButton();
 initializeSearch();
 initializeCopyButtons();
-initializeActiveNavigation();
+initializeDocumentationRouter();
 
 document.querySelector<HTMLInputElement>('[data-method-search]')?.addEventListener('input', (event) => {
   renderMethodCatalog((event.currentTarget as HTMLInputElement).value);
