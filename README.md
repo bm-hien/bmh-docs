@@ -1,6 +1,6 @@
 # BMH Bot SDK documentation
 
-Standalone public documentation site for `@bmh/bot`. The site uses Astro and
+Standalone public documentation site for `@bmhien/bot`. The site uses Astro and
 deploys as static files to GitHub Pages. It does not import code, credentials,
 assets, or server-only documentation from the private application repository.
 

@@ -26,7 +26,7 @@ export const documentationServices: DocumentationService[] = [
     label: 'Telegram Bot',
     shortLabel: 'Telegram',
     version: 'Bot API 10.3',
-    description: '@bmh/bot SDK, Visual Flow, webhook, and polling',
+    description: '@bmhien/bot SDK, Visual Flow, webhook, and polling',
     available: true,
     home: 'overview',
   },
