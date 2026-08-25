@@ -23,8 +23,8 @@ const navigationPages = [...navigationSource.matchAll(/\{ id: '([^']+)', label: 
   .map((entry) => entry[1]);
 const documentPages = [...pageSource.matchAll(/<section class="doc-section[^"]*" id="([^"]+)"/g)]
   .map((entry) => entry[1]);
-assertUnique('navigationPages', navigationPages, 16);
-assertUnique('documentPages', documentPages, 16);
+assertUnique('navigationPages', navigationPages, 17);
+assertUnique('documentPages', documentPages, 17);
 
 const missingDocuments = navigationPages.filter((page) => !documentPages.includes(page));
 const missingNavigation = documentPages.filter((page) => !navigationPages.includes(page));

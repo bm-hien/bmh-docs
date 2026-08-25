@@ -187,7 +187,7 @@ bot.<span class="fn">callback</span>(<span class="str">"continue"</span>, <span 
           </div>
           <div>
             <h3>Use any layout you want</h3>
-            <p>Move files or create folders from Explorer, then point <code>entrypoint</code> and <code>visual_flow</code> at the correct file. Generated declarations live under the hidden, read-only <code>.bmh</code> directory.</p>
+            <p>Move files or create folders from Explorer, then point <code>entrypoint</code> and <code>visual_flow</code> at the correct file. Resolvable relative imports are rewritten when a module or folder moves. Generated declarations live under the hidden, read-only <code>.bmh</code> directory.</p>
           </div>
         </div>
 
@@ -240,7 +240,7 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
 &#125;);</code></pre>
         </div>
 
-        <div class="callout warning"><span data-icon="alert"></span><div><strong>Not every update has a destination chat.</strong><p>Poll answers, inline queries, shipping queries, pre-checkout queries, paid-media purchases, and managed-bot updates identify an actor but do not guarantee a chat. Use their dedicated answer method through <code>telegram.call()</code>.</p></div></div>
+        <div class="callout warning"><span data-icon="alert"></span><div><strong>Not every update has a destination chat.</strong><p>Poll answers, inline queries, shipping queries, pre-checkout queries, paid-media purchases, and managed-bot updates identify an actor but do not guarantee a chat. Use <code>answerInlineQuery()</code>, <code>answerShippingQuery()</code>, or <code>answerPreCheckoutQuery()</code> for their matching query lifecycle instead of <code>ctx.reply()</code>.</p></div></div>
       </section>
 
       <section class="doc-section" id="context" data-search-title="Context and templates" data-search-keywords="ctx text chat user message callback template values handlebars">
@@ -255,17 +255,65 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
           <div><code>ctx.userId</code><p>The actor ID. It is intentionally not treated as a chat ID.</p></div>
           <div><code>ctx.messageId</code><p>Current message identifier when the update includes a message.</p></div>
           <div><code>ctx.callbackQueryId</code><p>Required by <code>answerCallback()</code>.</p></div>
+          <div><code>ctx.inlineQueryId</code><p>Identifier used automatically by <code>answerInlineQuery()</code>.</p></div>
+          <div><code>ctx.shippingQueryId</code><p>Identifier used automatically by <code>answerShippingQuery()</code>.</p></div>
+          <div><code>ctx.preCheckoutQueryId</code><p>Identifier used automatically by <code>answerPreCheckoutQuery()</code>.</p></div>
+          <div><code>ctx.guestQueryId</code><p>Identifier used automatically by <code>answerGuestQuery()</code>.</p></div>
+          <div><code>ctx.successfulPayment</code><p>Normalized completed invoice with payload, amount, recurring state, and durable charge IDs.</p></div>
+          <div><code>ctx.messageThreadId</code><p>Current forum topic thread, used automatically by topic lifecycle helpers.</p></div>
           <div><code>ctx.telegram</code><p>Telegram helpers and the complete typed method escape hatch.</p></div>
         </div>
 
         <h3>Canvas template values</h3>
         <p>Visual node fields can reference normalized values. Unknown or unavailable values render as an empty string.</p>
         <div class="token-grid">
-          <code>&#123;&#123;update.type&#125;&#125;</code><code>&#123;&#123;update.id&#125;&#125;</code><code>&#123;&#123;message.text&#125;&#125;</code><code>&#123;&#123;message.id&#125;&#125;</code>
+          <code>&#123;&#123;update.type&#125;&#125;</code><code>&#123;&#123;update.id&#125;&#125;</code><code>&#123;&#123;message.text&#125;&#125;</code><code>&#123;&#123;message.id&#125;&#125;</code><code>&#123;&#123;message.thread_id&#125;&#125;</code>
           <code>&#123;&#123;user.id&#125;&#125;</code><code>&#123;&#123;user.first_name&#125;&#125;</code><code>&#123;&#123;user.username&#125;&#125;</code><code>&#123;&#123;chat.id&#125;&#125;</code>
           <code>&#123;&#123;chat.title&#125;&#125;</code><code>&#123;&#123;callback.data&#125;&#125;</code><code>&#123;&#123;poll.id&#125;&#125;</code><code>&#123;&#123;business.connection_id&#125;&#125;</code>
           <code>&#123;&#123;payment.payload&#125;&#125;</code><code>&#123;&#123;payment.currency&#125;&#125;</code><code>&#123;&#123;payment.total_amount&#125;&#125;</code>
+          <code>&#123;&#123;payment.telegram_charge_id&#125;&#125;</code><code>&#123;&#123;payment.provider_charge_id&#125;&#125;</code><code>&#123;&#123;payment.subscription_expiration_date&#125;&#125;</code>
+          <code>&#123;&#123;inline.query_id&#125;&#125;</code><code>&#123;&#123;shipping.query_id&#125;&#125;</code><code>&#123;&#123;payment.pre_checkout_query_id&#125;&#125;</code><code>&#123;&#123;guest.query_id&#125;&#125;</code>
         </div>
+      </section>
+
+      <section class="doc-section" id="flow-functions" data-search-title="Reusable flow functions" data-search-keywords="defineFlowFunction ctx.run module import project function nested reusable visual flow">
+        <header class="section-heading"><p>Core SDK</p><h2>Reusable flow functions</h2><span>Compose a large bot from named project modules without losing Code ↔ Flow synchronization.</span></header>
+
+        <div class="split-panel">
+          <div class="code-block" data-language="TypeScript">
+            <div class="code-toolbar"><span>flows/welcome.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+            <pre><code><span class="kw">import</span> &#123; defineFlowFunction &#125; <span class="kw">from</span> <span class="str">"@bmhien/bot"</span>;
+
+<span class="kw">export const</span> welcome = <span class="fn">defineFlowFunction</span>(
+  <span class="str">"Welcome sequence"</span>,
+  <span class="kw">async</span> (ctx) =&gt; &#123;
+    <span class="kw">await</span> ctx.telegram.<span class="fn">sendChatAction</span>(<span class="str">"typing"</span>);
+    <span class="kw">await</span> ctx.<span class="fn">reply</span>(<span class="str">"Welcome to BMH"</span>);
+  &#125;,
+);</code></pre>
+          </div>
+          <div class="code-block" data-language="TypeScript">
+            <div class="code-toolbar"><span>main.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+            <pre><code><span class="kw">import</span> &#123; Bot &#125; <span class="kw">from</span> <span class="str">"@bmhien/bot"</span>;
+<span class="kw">import</span> &#123; welcome &#125; <span class="kw">from</span> <span class="str">"./flows/welcome"</span>;
+
+<span class="kw">const</span> bot = <span class="kw">new</span> <span class="fn">Bot</span>();
+bot.<span class="fn">command</span>(<span class="str">"start"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">await</span> ctx.<span class="fn">run</span>(welcome);
+&#125;);
+
+<span class="kw">export default</span> bot;</code></pre>
+          </div>
+        </div>
+
+        <div class="rule-grid">
+          <article><span data-icon="workflow"></span><strong>Project functions palette</strong><p>Every valid named export appears as a draggable block with its module and function name.</p></article>
+          <article><span data-icon="files"></span><strong>Safe module moves</strong><p>Explorer rewrites resolvable static and dynamic relative imports when files or folders move.</p></article>
+          <article><span data-icon="shield"></span><strong>Bounded composition</strong><p>Cycles, unresolved exports, more than 20 nested levels, and more than 200 compiled steps are rejected.</p></article>
+          <article><span data-icon="alert"></span><strong>Propagated diagnostics</strong><p>Chat, callback, query-answer, exactly-once, and terminal-action conflicts inside a function surface on its canvas node.</p></article>
+        </div>
+
+        <div class="callout info"><span data-icon="info"></span><div><strong>Use named relative imports for visual modules.</strong><p>The synchronized subset discovers <code>export const name = defineFlowFunction(...)</code>. Imports may pass through an <code>index.ts</code> barrel using a named alias or <code>export *</code>; generated code preserves that public import while cycles and ambiguous exports are rejected. Unrestricted application code can remain in other files and use the complete SDK normally.</p></div></div>
       </section>
 
       <section class="doc-section" id="client" data-search-title="Telegram client" data-search-keywords="TelegramClient constructor apiRoot fetch call upload getFileUrl exports options types request signal">
@@ -280,8 +328,11 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
           <div><code>runTelegramPolling</code><p>Runs cancellable long polling with offset and retry handling.</p></div>
           <div><code>dispatchTelegramUpdate</code><p>Normalizes and dispatches one already-parsed update.</p></div>
           <div><code>createTelegramContext</code><p>Builds the normalized context used by handlers.</p></div>
+          <div><code>defineFlowFunction</code><p>Declares a reusable project function that runs through <code>ctx.run()</code>.</p></div>
           <div><code>TELEGRAM_METHODS</code><p>Readonly catalog of all 185 recognized method names.</p></div>
           <div><code>TELEGRAM_UPDATE_TYPES</code><p>Readonly catalog of all 27 recognized update types.</p></div>
+          <div><code>TELEGRAM_CHAT_PERMISSION_FIELDS</code><p>Readonly whitelist for current Telegram chat permission keys.</p></div>
+          <div><code>TELEGRAM_ADMINISTRATOR_RIGHT_FIELDS</code><p>Readonly whitelist for current administrator-right keys.</p></div>
         </div>
 
         <h3>Constructor and request options</h3>
@@ -306,7 +357,7 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
         <div class="callout warning"><span data-icon="shield"></span><div><strong>A file URL contains the bot token.</strong><p>Treat the value returned by <code>getFileUrl()</code> as a credential: do not persist it, log it, or send it to an untrusted client.</p></div></div>
       </section>
 
-      <section class="doc-section" id="helpers" data-search-title="Telegram helpers" data-search-keywords="sendPhoto document audio video animation voice poll dice reaction edit delete pin forward copy location venue contact buttons">
+      <section class="doc-section" id="helpers" data-search-title="Telegram helpers" data-search-keywords="sendPhoto document audio video animation voice poll dice reaction edit delete pin forward copy location venue contact buttons inline shipping pre-checkout guest query answer">
         <header class="section-heading"><p>Build</p><h2>Telegram helpers</h2><span>Common operations use concise methods and map cleanly to visual nodes.</span></header>
 
         <div class="method-table compact">
@@ -319,9 +370,27 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
           <div><code>sendLocation / sendVenue / sendContact</code><p>Send structured location or contact data.</p></div>
           <div><code>sendPoll / sendDice</code><p>Create a poll or send a Telegram dice animation.</p></div>
           <div><code>editMessage / deleteMessage</code><p>Modify or remove the current/configured message.</p></div>
+          <div><code>deleteMessages</code><p>Delete 1-100 unique message IDs with one validated request.</p></div>
           <div><code>setReaction</code><p>Set an emoji reaction on a message.</p></div>
           <div><code>forwardMessage / copyMessage</code><p>Bring a source message into the current chat.</p></div>
           <div><code>pinMessage / unpinMessage</code><p>Manage pinned messages in the current chat.</p></div>
+          <div><code>unpinAllMessages</code><p>Clear every pinned message in the current chat.</p></div>
+          <div><code>banMember / unbanMember / restrictMember</code><p>Moderate a member with validated IDs, permissions, and expiry timestamps.</p></div>
+          <div><code>promoteMember / setAdministratorTitle</code><p>Manage administrator rights and custom titles.</p></div>
+          <div><code>setMemberTag / setDefaultPermissions</code><p>Manage regular member tags and chat-wide defaults.</p></div>
+          <div><code>approveJoinRequest / declineJoinRequest</code><p>Resolve a pending request exactly once on a compatible trigger path.</p></div>
+          <div><code>answerInlineQuery</code><p>Return 0-50 validated results with caching, pagination, and an optional results button.</p></div>
+          <div><code>answerShippingQuery</code><p>Return shipping options when accepted, or a required customer-facing error when rejected.</p></div>
+          <div><code>answerPreCheckoutQuery</code><p>Approve checkout or reject it with a required error message.</p></div>
+          <div><code>answerGuestQuery</code><p>Return one inline result as the guest-mode reply.</p></div>
+          <div><code>sendInvoice</code><p>Send a validated Stars or provider-backed invoice to the current chat.</p></div>
+          <div><code>refundStarPayment</code><p>Refund a Stars charge, defaulting to the current completed payment context.</p></div>
+          <div><code>editStarSubscription</code><p>Cancel or restore renewal using the current completed payment context.</p></div>
+          <div><code>createForumTopic / editForumTopic</code><p>Create, rename, recolor, or remove the custom icon of a forum topic.</p></div>
+          <div><code>closeForumTopic / reopenForumTopic</code><p>Change the current or explicitly selected topic lifecycle.</p></div>
+          <div><code>unpinAllForumTopicMessages</code><p>Clear pinned messages inside the current topic.</p></div>
+          <div><code>deleteForumTopic</code><p>Delete a topic and all messages inside it.</p></div>
+          <div><code>leaveChat</code><p>Leave the current chat and terminate the active flow path.</p></div>
           <div><code>sendChatAction</code><p>Show typing, upload, recording, or location activity.</p></div>
         </div>
 
@@ -366,15 +435,71 @@ bot.<span class="fn">callback</span>(<span class="str">"confirm:yes"</span>, <sp
 &#125;);</code></pre>
         </div>
 
-        <h3>Moderation through the complete API</h3>
+        <h3>Inline query results</h3>
         <div class="code-block" data-language="TypeScript">
-          <div class="code-toolbar"><span>moderation.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
-          <pre><code><span class="kw">await</span> ctx.telegram.<span class="fn">call</span>(<span class="str">"banChatMember"</span>, &#123;
-  chat_id: ctx.chatId!,
-  user_id: <span class="num">123456789</span>,
-  revoke_messages: <span class="kw">true</span>,
+          <div class="code-toolbar"><span>inline.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code>bot.<span class="fn">on</span>(<span class="str">"inline_query"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">await</span> ctx.telegram.<span class="fn">answerInlineQuery</span>([
+    &#123;
+      type: <span class="str">"article"</span>,
+      id: <span class="str">"help"</span>,
+      title: <span class="str">"Help"</span>,
+      input_message_content: &#123; message_text: <span class="str">"How can I help?"</span> &#125;,
+    &#125;,
+  ], &#123; cacheTime: <span class="num">60</span>, isPersonal: <span class="kw">true</span> &#125;);
 &#125;);</code></pre>
         </div>
+
+        <h3>Validated moderation helpers</h3>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>moderation.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code><span class="kw">await</span> ctx.telegram.<span class="fn">banMember</span>(ctx.userId!, &#123;
+  revokeMessages: <span class="kw">true</span>,
+&#125;);
+
+<span class="kw">await</span> ctx.telegram.<span class="fn">promoteMember</span>(ctx.userId!, &#123;
+  can_manage_chat: <span class="kw">true</span>,
+  can_delete_messages: <span class="kw">true</span>,
+&#125;);</code></pre>
+        </div>
+
+        <h3>Telegram Stars payment lifecycle</h3>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>payments.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code>bot.<span class="fn">command</span>(<span class="str">"buy"</span>, (ctx) =&gt;
+  ctx.telegram.<span class="fn">sendInvoice</span>(&#123;
+    title: <span class="str">"Premium access"</span>,
+    description: <span class="str">"Unlock premium access"</span>,
+    payload: <span class="str">"premium-order"</span>,
+    currency: <span class="str">"XTR"</span>,
+    prices: [&#123; label: <span class="str">"Premium"</span>, amount: <span class="num">100</span> &#125;],
+  &#125;)
+);
+
+bot.<span class="fn">on</span>(<span class="str">"pre_checkout_query"</span>, (ctx) =&gt;
+  ctx.telegram.<span class="fn">answerPreCheckoutQuery</span>(<span class="kw">true</span>)
+);
+
+bot.<span class="fn">on</span>(<span class="str">"successful_payment"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">await</span> deliverPurchase(ctx.successfulPayment!.invoice_payload);
+&#125;);</code></pre>
+        </div>
+        <div class="callout warning"><span data-icon="alert"></span><div><strong>Deliver only after completion.</strong><p><code>pre_checkout_query</code> validates the order; it does not prove payment. Deliver goods only from <code>successful_payment</code>. This semantic SDK event is nested inside Telegram's raw <code>message</code> update, so use <code>message</code> in <code>allowedUpdates</code>.</p></div></div>
+
+        <h3>Forum topic lifecycle</h3>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>forum.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code><span class="kw">await</span> ctx.telegram.<span class="fn">createForumTopic</span>(<span class="str">"Support"</span>, &#123;
+  iconColor: <span class="num">7322096</span>,
+&#125;);
+
+<span class="cm">// These default to ctx.messageThreadId.</span>
+<span class="kw">await</span> ctx.telegram.<span class="fn">editForumTopic</span>(&#123; name: <span class="str">"Help desk"</span> &#125;);
+<span class="kw">await</span> ctx.telegram.<span class="fn">closeForumTopic</span>();
+<span class="kw">await</span> ctx.telegram.<span class="fn">reopenForumTopic</span>();
+<span class="kw">await</span> ctx.telegram.<span class="fn">unpinAllForumTopicMessages</span>();</code></pre>
+        </div>
+        <div class="callout warning"><span data-icon="alert"></span><div><strong>Topic deletion is destructive.</strong><p><code>deleteForumTopic()</code> removes the topic together with every message inside it. Use an explicit thread ID when the current update does not belong to the intended topic.</p></div></div>
 
         <div class="callout info"><span data-icon="info"></span><div><strong>Use the actor and destination IDs deliberately.</strong><p><code>ctx.userId</code> identifies who caused an update; <code>ctx.chatId</code> identifies where a chat action can be sent. They are not interchangeable.</p></div></div>
       </section>
@@ -393,7 +518,7 @@ bot.<span class="fn">callback</span>(<span class="str">"confirm:yes"</span>, <sp
         <div class="rule-grid">
           <article><span data-icon="mouse"></span><strong>Two-way selection</strong><p>Click a node to reveal its source range. Move the code cursor to highlight the matching node.</p></article>
           <article><span data-icon="alert"></span><strong>Persistent diagnostics</strong><p>Node errors survive view changes and refreshes for the same source revision.</p></article>
-          <article><span data-icon="shield"></span><strong>Safe connections</strong><p>The graph blocks cycles, duplicate triggers, chatless actions, repeated callback answers, and overlapping paths that would execute twice.</p></article>
+          <article><span data-icon="shield"></span><strong>Safe connections</strong><p>The graph blocks cycles, duplicate triggers, chatless actions, mismatched or repeated query answers, terminal-action children, and overlapping paths that would execute twice.</p></article>
           <article><span data-icon="move"></span><strong>Stable layout</strong><p>Saving code preserves node positions. Moving nodes changes layout without rewriting source.</p></article>
         </div>
 
@@ -525,6 +650,7 @@ form.<span class="fn">set</span>(<span class="str">"document"</span>, <span clas
       <section class="doc-section" id="updates" data-search-title="Telegram update types" data-search-keywords="27 update types message callback poll business guest subscription managed bot">
         <header class="section-heading"><p>Reference</p><h2>Update types</h2><span>Pass any update type below to <code>bot.on(type, handler)</code>.</span></header>
         <div class="update-grid" data-update-grid></div>
+        <div class="callout info"><span data-icon="info"></span><div><strong>Semantic message event.</strong><p><code>bot.on("successful_payment", handler)</code> runs when a raw <code>message</code> contains Telegram's completed-payment object. It is an SDK event, not a value accepted by Telegram's <code>allowed_updates</code>.</p></div></div>
       </section>
 
       <section class="doc-section" id="errors" data-search-title="Errors and limits" data-search-keywords="TelegramClientError retryAfter migrateToChatId errorCode limits message caption callback data secret token polling validation">
@@ -554,6 +680,13 @@ form.<span class="fn">set</span>(<span class="str">"document"</span>, <span clas
           <article><strong>Poll choices</strong><span>1–12 options</span></article>
           <article><strong>Webhook secret</strong><span>1–256 safe characters</span></article>
           <article><strong>Polling batch</strong><span>1–100 updates</span></article>
+          <article><strong>Inline results</strong><span>0–50 per answer</span></article>
+          <article><strong>Inline next offset</strong><span>0–64 UTF-8 bytes</span></article>
+          <article><strong>Pre-checkout answer</strong><span>Within 10 seconds</span></article>
+          <article><strong>Invoice title</strong><span>1–32 characters</span></article>
+          <article><strong>Invoice description</strong><span>1–255 characters</span></article>
+          <article><strong>Invoice payload</strong><span>1–128 UTF-8 bytes</span></article>
+          <article><strong>Stars invoice prices</strong><span>Exactly 1 labeled price</span></article>
         </div>
 
         <div class="callout danger"><span data-icon="shield"></span><div><strong>Keep credentials outside source control.</strong><p>Read bot tokens and webhook secrets from environment variables. The SDK sanitizes transport errors, but your own logs must avoid printing request URLs or environment values.</p></div></div>

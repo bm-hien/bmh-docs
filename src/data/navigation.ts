@@ -55,6 +55,7 @@ export const telegramNavigation: DocumentationGroup[] = [
     pages: [
       { id: 'events', label: 'Events & commands', description: 'Commands, callbacks, and updates', icon: 'zap' },
       { id: 'context', label: 'Context & templates', description: 'Normalized handler data', icon: 'braces' },
+      { id: 'flow-functions', label: 'Flow functions', description: 'Reusable functions across project modules', icon: 'workflow' },
       { id: 'client', label: 'Telegram client', description: 'Client, exports, and request options', icon: 'send' },
       { id: 'helpers', label: 'Convenience helpers', description: 'Messages, media, chats, and actions', icon: 'list' },
       { id: 'recipes', label: 'Common recipes', description: 'Callbacks, uploads, and moderation', icon: 'check' },
