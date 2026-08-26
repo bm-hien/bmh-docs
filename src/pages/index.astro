@@ -254,6 +254,7 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
           <div><code>ctx.chatId</code><p>Available only when Telegram supplies a real destination chat.</p></div>
           <div><code>ctx.userId</code><p>The actor ID. It is intentionally not treated as a chat ID.</p></div>
           <div><code>ctx.messageId</code><p>Current message identifier when the update includes a message.</p></div>
+          <div><code>ctx.ephemeralMessageId</code><p>Current per-receiver ephemeral message identifier, when supplied by Telegram.</p></div>
           <div><code>ctx.draftId</code><p>The stopped draft identifier supplied by <code>stopped_message_generation</code>.</p></div>
           <div><code>ctx.businessConnectionId</code><p>Current Telegram Business connection, inherited automatically by checklist helpers.</p></div>
           <div><code>ctx.callbackQueryId</code><p>Required by <code>answerCallback()</code>.</p></div>
@@ -269,7 +270,7 @@ bot.<span class="fn">on</span>(<span class="str">"chat_member"</span>, <span cla
         <h3>Canvas template values</h3>
         <p>Visual node fields can reference normalized values. Unknown or unavailable values render as an empty string.</p>
         <div class="token-grid">
-          <code>&#123;&#123;update.type&#125;&#125;</code><code>&#123;&#123;update.id&#125;&#125;</code><code>&#123;&#123;message.text&#125;&#125;</code><code>&#123;&#123;message.id&#125;&#125;</code><code>&#123;&#123;message.thread_id&#125;&#125;</code>
+          <code>&#123;&#123;update.type&#125;&#125;</code><code>&#123;&#123;update.id&#125;&#125;</code><code>&#123;&#123;message.text&#125;&#125;</code><code>&#123;&#123;message.id&#125;&#125;</code><code>&#123;&#123;message.ephemeral_id&#125;&#125;</code><code>&#123;&#123;message.thread_id&#125;&#125;</code>
           <code>&#123;&#123;user.id&#125;&#125;</code><code>&#123;&#123;user.first_name&#125;&#125;</code><code>&#123;&#123;user.username&#125;&#125;</code><code>&#123;&#123;chat.id&#125;&#125;</code>
           <code>&#123;&#123;chat.title&#125;&#125;</code><code>&#123;&#123;callback.data&#125;&#125;</code><code>&#123;&#123;poll.id&#125;&#125;</code><code>&#123;&#123;business.connection_id&#125;&#125;</code>
           <code>&#123;&#123;payment.payload&#125;&#125;</code><code>&#123;&#123;payment.currency&#125;&#125;</code><code>&#123;&#123;payment.total_amount&#125;&#125;</code>
@@ -388,7 +389,15 @@ bot.<span class="fn">command</span>(<span class="str">"start"</span>, <span clas
           <div><code>sendLocation / sendVenue / sendContact</code><p>Send structured location or contact data.</p></div>
           <div><code>sendPoll / sendDice</code><p>Create a poll or send a Telegram dice animation.</p></div>
           <div><code>sendMessageDraft</code><p>Stream a temporary partial response in a private chat, with an optional Stop button.</p></div>
+          <div><code>editEphemeralMessageText / editEphemeralRichMessage</code><p>Replace per-receiver ephemeral text or structured rich content.</p></div>
+          <div><code>editEphemeralMessageMedia / editEphemeralMessageCaption</code><p>Replace ephemeral media or update its caption.</p></div>
+          <div><code>editEphemeralMessageReplyMarkup / deleteEphemeralMessage</code><p>Replace/remove buttons or delete the current ephemeral message.</p></div>
           <div><code>sendChecklist / editChecklist</code><p>Create or replace a validated Telegram Business checklist with 1–30 tasks.</p></div>
+          <div><code>getAvailableGifts / sendGift</code><p>Read the gift catalog and send a validated gift to one user or channel.</p></div>
+          <div><code>giftPremiumSubscription</code><p>Gift exactly 3, 6, or 12 months of Telegram Premium at the matching Stars price.</p></div>
+          <div><code>getUserGifts / getChatGifts</code><p>List owned gifts for the current or explicitly selected user or chat.</p></div>
+          <div><code>getBusinessAccountGifts / getBusinessAccountStarBalance</code><p>Read typed gift inventory and Stars balance for the current Business connection.</p></div>
+          <div><code>convertGiftToStars / upgradeGift / transferGift</code><p>Manage the lifecycle and ownership of a Business account's gifts.</p></div>
           <div><code>editMessage / deleteMessage</code><p>Modify or remove the current/configured message.</p></div>
           <div><code>deleteMessages</code><p>Delete 1-100 unique message IDs with one validated request.</p></div>
           <div><code>setReaction</code><p>Set an emoji reaction on a message.</p></div>
@@ -474,6 +483,25 @@ bot.<span class="fn">on</span>(<span class="str">"stopped_message_generation"</s
         </div>
         <div class="callout warning"><span data-icon="clock"></span><div><strong>Drafts expire after about 30 seconds.</strong><p>They are available only in private chats and are not durable messages. Always call <code>ctx.reply()</code> or <code>sendMessage</code> with the final text.</p></div></div>
 
+        <h3>Edit and delete ephemeral messages</h3>
+        <p>Telegram ephemeral messages use a receiver ID and a separate <code>ephemeral_message_id</code>. The SDK inherits both from the current update, or accepts an explicit target saved from an earlier result.</p>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>ephemeral-lifecycle.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code>bot.<span class="fn">on</span>(<span class="str">"message"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">await</span> ctx.telegram.<span class="fn">editEphemeralMessageText</span>(<span class="str">"Updated"</span>);
+  <span class="kw">await</span> ctx.telegram.<span class="fn">editEphemeralRichMessage</span>(&#123; markdown: <span class="str">"**Ready**"</span> &#125;);
+  <span class="kw">await</span> ctx.telegram.<span class="fn">editEphemeralMessageMedia</span>(&#123;
+    type: <span class="str">"photo"</span>,
+    media: <span class="str">"https://example.com/result.jpg"</span>,
+    caption: <span class="str">"Result"</span>,
+  &#125;);
+  <span class="kw">await</span> ctx.telegram.<span class="fn">editEphemeralMessageCaption</span>(<span class="str">"Final caption"</span>);
+  <span class="kw">await</span> ctx.telegram.<span class="fn">editEphemeralMessageReplyMarkup</span>(); <span class="cm">// removes buttons</span>
+  <span class="kw">await</span> ctx.telegram.<span class="fn">deleteEphemeralMessage</span>();
+&#125;);</code></pre>
+        </div>
+        <div class="callout info"><span data-icon="shield"></span><div><strong>The lifecycle is validated before delivery.</strong><p>Targets must use positive IDs. Text and caption limits, InputMedia types, entity/parse-mode exclusivity, callback-data bytes, exact button actions, and Telegram's ban on <code>login_url</code> for ephemeral keyboards are enforced locally.</p></div></div>
+
         <h3>Telegram Business checklist</h3>
         <p>Business-message updates expose their connection automatically. A named return value lets the next block edit the exact message that was created.</p>
         <div class="code-block" data-language="TypeScript">
@@ -495,6 +523,25 @@ bot.<span class="fn">on</span>(<span class="str">"stopped_message_generation"</s
 &#125;);</code></pre>
         </div>
         <div class="callout info"><span data-icon="shield"></span><div><strong>Checklist input is validated before delivery.</strong><p>Titles support 1–255 characters. Each checklist requires 1–30 tasks with unique positive IDs and 1–100 characters of text. The helper requires a Telegram Business connection ID, defaulting to <code>ctx.businessConnectionId</code>.</p></div></div>
+
+        <h3>Telegram Gifts and Business Stars</h3>
+        <p>Gift catalog, balance, and owned-gift list helpers return typed data. Give a result a name in Visual Flow—or assign it in code—to use it in later blocks and imported flow functions.</p>
+        <div class="code-block" data-language="TypeScript">
+          <div class="code-toolbar"><span>gifts.ts</span><button type="button" data-copy><span data-icon="copy"></span>Copy</button></div>
+          <pre><code>bot.<span class="fn">on</span>(<span class="str">"business_message"</span>, <span class="kw">async</span> (ctx) =&gt; &#123;
+  <span class="kw">const</span> catalog = <span class="kw">await</span> ctx.telegram.<span class="fn">getAvailableGifts</span>();
+  <span class="kw">await</span> ctx.telegram.<span class="fn">sendGift</span>(catalog.gifts[<span class="num">0</span>].id);
+  <span class="kw">await</span> ctx.telegram.<span class="fn">giftPremiumSubscription</span>(<span class="num">3</span>);
+
+  <span class="kw">const</span> balance = <span class="kw">await</span> ctx.telegram.<span class="fn">getBusinessAccountStarBalance</span>();
+  <span class="kw">const</span> owned = <span class="kw">await</span> ctx.telegram.<span class="fn">getBusinessAccountGifts</span>(&#123; limit: <span class="num">20</span> &#125;);
+  <span class="kw">await</span> ctx.telegram.<span class="fn">upgradeGift</span>(owned.gifts[<span class="num">0</span>].owned_gift_id!, &#123;
+    keepOriginalDetails: <span class="kw">true</span>,
+  &#125;);
+&#125;);</code></pre>
+        </div>
+        <div class="callout info"><span data-icon="info"></span><div><strong>Targets follow the current update.</strong><p>Send and Premium helpers default to <code>ctx.userId</code>; user/chat lists default to their current IDs; Business settings, balance, transfer, list, conversion, upgrade, and gift transfer default to <code>ctx.businessConnectionId</code>. Every target may be explicit for out-of-band work.</p></div></div>
+        <div class="callout warning"><span data-icon="shield"></span><div><strong>Gift state still belongs to Telegram.</strong><p>The SDK rejects conflicting targets and filters, unsupported formatted-text entities, invalid 1–100 page sizes, invalid Stars amounts, and Premium durations outside 3/6/12 months before delivery. Conversion, upgrade, and transfer can still fail when Telegram reports an incompatible gift state or insufficient business rights.</p></div></div>
 
         <h3>Inline query results</h3>
         <div class="code-block" data-language="TypeScript">
